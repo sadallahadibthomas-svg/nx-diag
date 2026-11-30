@@ -321,13 +321,14 @@ function donneesInitiales(){
   const a = auj();
   return {
     v:1, cree:new Date().toISOString(),
-    reglages:{debut:lundi(a), verrou:5, contact:"", prixCig:100, rdv:"20:00", arretCig:"2026-11-26", avantCig:3},
+    reglages:{debut:lundi(a), verrou:5, contact:"", prixCig:100, rdv:"20:00", arretCig:"2026-11-26", avantCig:3, heureSalle:"18:00"},
     jours:{},
     journal:[{id:uid(), date:a, titre:"Ma première page", humeur:0, texte:C.premierePage.join("\n\n")}],
     geles:[], envies:[], coleres:[], seances:[], mesures:[], attente:[], soucis:[],
     defi30:{debut:"2026-11-17", duree:30, jours:{}},
     social:{exag:[], defis:DEFIS_SOCIAUX.map(x => ({t:x, fait:0, avant:null, apres:null, date:""}))}, verites:[], manque:[], focus:{sessions:[], parking:[]}, tete:{moments:[]}, tabac:TABAC_DEFAUT(),
     esprit:{derniere:"2026-11-14", record:0, victoires:0, rechutes:[]},
+    prog:PROG_DEFAUT(),
     courses:["Gainer","Créatine","Lait","Bananes","Pâte d'arachide","Flocons d'avoine"].map(t => ({t, ok:0})),
     planning:C.semaineType.map(r => r.slice()),
     semaines:{},
@@ -348,12 +349,18 @@ function completer(){
   const base = donneesInitiales();
   for (const k of Object.keys(base)) if (S[k] === undefined) S[k] = base[k];
   for (const k of Object.keys(base.reglages)) if (S.reglages[k] === undefined) S.reglages[k] = base.reglages[k];
+  if (S.reglages.arretCig === "2026-11-26" && auj() >= "2026-11-30") {          // nouveau départ du 30/11/2026, une seule fois
+    if (!S.tabac) S.tabac = TABAC_DEFAUT();
+    S.tabac.departs = (S.tabac.departs || []).concat({le:"2026-11-30", avant:"2026-11-26"});
+    S.reglages.arretCig = "2026-11-30";
+  }
 }
 function J(date){
   if (!S.jours[date]) S.jours[date] = {pr:[0,0,0,0,0], coran:0, salle:"", muscles:"", repas:{matin:0,midi:0,soir:0,collation:0,shaker:0},
     sommeil:"", eau:0, cig:null, humeur:0, colere:null, stress:null, maitre:0, patient:0, lache:"", taf:{t:"",ok:0}, bout:{t:"",ok:0}, maman:{t:"",ok:0},
     rep:"", libre:"", mercis:["","",""], victoire:"", demain:""};
   if (!S.jours[date].tel) S.jours[date].tel = {contact:0, regard:0, chambre:0};   // « Maître de mon téléphone » (24/11/2026)
+  if (!S.jours[date].pg) S.jours[date].pg = {b:{}, m:{}, e:{}, q:{}, r:{}, qoff:0};   // « Ma journée pleine » (29/11/2026)
   return S.jours[date];
 }
 const peek = (date) => S.jours[date];
@@ -405,6 +412,7 @@ function semaineStats(l){
 
 /* =================== icones =================== */
 const IC = {
+  prog: '<rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9h18M8 2.5v3M16 2.5v3M12 12.5v3.2l2.2 1.3"/>',
   tabac: '<rect x="2.5" y="12.5" width="14" height="4" rx="1"/><path d="M19 12.5v4M21.5 12.5v4M17 8c0-1.5 1.5-1.5 1.5-3S17 3 17 3M3 3l18 18"/>',
   tete: '<path d="M9.5 20v-3.2A7 7 0 1 1 18 11c0 1 .6 1.6 1.4 2.6l-1.4.6v2.3a1.5 1.5 0 0 1-1.5 1.5H15V20"/><path d="M8.5 10c1-1.3 2.4-1.3 3.4 0s2.4 1.3 3.4 0"/>',
   tel: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/>',
@@ -510,7 +518,7 @@ async function verrouiller(){
 }
 
 /* =================== navigation =================== */
-const PAGES = [["auj","Aujourd'hui"],["journal","Journal"],["sos","SOS"],["tete","Ma tête"],["tabac","Arrêter de fumer"],["focus","Focus"],["social","Moi & les autres"],["salle","Salle & corps"],["semaine","Ma semaine"],["maman","Maman"],["ennui","Anti-ennui"],["regl","Réglages"]];
+const PAGES = [["auj","Aujourd'hui"],["prog","Ma journée pleine"],["journal","Journal"],["sos","SOS"],["tete","Ma tête"],["tabac","Arrêter de fumer"],["focus","Focus"],["social","Moi & les autres"],["salle","Salle & corps"],["semaine","Ma semaine"],["maman","Maman"],["ennui","Anti-ennui"],["regl","Réglages"]];
 let PAGE = "auj", JOUR = null, ENTREE = null, LUNDI = null;
 function va(p){
   PAGE = p;
@@ -542,7 +550,7 @@ VUES.auj = () => {
     <div class="droite"><div class="nav-date"><button data-act="jour-" title="Jour précédent">◀</button><div class="d">${longue(d)}</div><button data-act="jour+" title="Jour suivant">▶</button></div>
     ${d !== auj() ? '<button class="btn sec pt" data-act="jour0">Aujourd\'hui</button>' : ""}
     <span class="propre ${propre(j) ? "ok" : ""}">${propre(j) ? "✓ JOURNÉE PROPRE" : "JOURNÉE EN COURS"}</span></div></div>
-  ${defiBandeau(d)}${rdvBandeau(d)}${tabacBandeau(d)}
+  ${defiBandeau(d)}${rdvBandeau(d)}${tabacBandeau(d)}${progBandeau(d)}
   <div class="stats">
     <div class="stat or"><div class="v">${prS}<small> j</small></div><div class="l">Journées propres d'affilée</div></div>
     <div class="stat vt"><div class="v">${cigS}<small> j</small></div><div class="l">Sans cigarette</div></div>
@@ -553,7 +561,7 @@ VUES.auj = () => {
     <div class="carte"><h3>${ic("foi")} Mes 5 prières</h3><div class="chips">
       ${["Fajr","Dhuhr","Asr","Maghrib","Isha"].map((p, i) => tog("pr." + i, j.pr[i], p)).join("")}${tog("coran", j.coran, "Coran / rappel")}</div>
       <div class="cit" style="margin-top:14px">« ${esc(c.t)} »<b>${esc(c.a)}</b></div></div>
-    <div class="carte"><h3>${ic("salle")} Corps <small>${salleJour ? "Séance prévue · 15 h" : w === 3 ? "Jour de repos" : "Week-end : rattrapage si besoin"}</small></h3>
+    <div class="carte"><h3>${ic("salle")} Corps <small>${salleJour ? "Séance prévue · " + hFR(S.reglages.heureSalle || "18:00") : w === 3 ? "Jour de repos" : "Week-end : rattrapage si besoin"}</small></h3>
       <div class="ligne"><span class="lib">Salle</span><div class="chips">${opt("salle","faite","Séance faite","vt")}${opt("salle","ratee","Ratée","rg")}${opt("salle","repos","Repos")}${opt("salle","rattrapage","Rattrapage","vt")}</div></div>
       <div class="ligne"><span class="lib">Muscles</span><input class="t" data-k="muscles" value="${esc(j.muscles)}" placeholder="pecs, dos, jambes…" style="flex:1"></div>
       <div class="ligne"><span class="lib">Repas</span><div class="chips">${["matin","midi","soir","collation","shaker"].map(r => tog("repas." + r, j.repas[r], r)).join("")}</div></div>
@@ -752,6 +760,7 @@ VUES.regl = () => `<div class="entete"><div><div class="k">MODULE 7</div><h1><em
     <div class="carte"><h3>${ic("sos")} SOS</h3>
       <div class="ligne"><span class="lib">J'appelle</span><input class="t" data-reg="contact" value="${esc(S.reglages.contact)}" placeholder="Nom et numéro d'une personne calme" style="flex:1"></div>
       <div class="ligne"><span class="lib">RDV soucis</span><input class="t" type="time" data-reg="rdv" value="${esc(S.reglages.rdv || "20:00")}" style="width:130px"><span class="sub">15 minutes par jour pour les soucis, pas plus</span></div>
+      <div class="ligne"><span class="lib">Salle à</span><input class="t" type="time" data-reg="heureSalle" value="${esc(S.reglages.heureSalle || "18:00")}" style="width:130px"><span class="sub">l'heure de ta séance (lun, mar, jeu, ven)</span></div>
       <div class="ligne"><span class="lib">Prix clope</span><input class="t n" type="number" data-reg="prixCig" value="${esc(S.reglages.prixCig)}"> F l'unité</div></div>
     <div class="carte"><h3>${ic("semaine")} Synchronisation PC ↔ téléphone</h3>
       <p class="sub">Tes données passent par ton dépôt GitHub <b>privé</b>, toujours chiffrées avec ton code : GitHub ne peut pas les lire.</p>
@@ -787,6 +796,12 @@ document.addEventListener("input", (e) => {
     (S.semaines[LUNDI] = S.semaines[LUNDI] || {})[el.dataset.sem] = el.value; sauverBientot();
   } else if (el.dataset.plan) {
     const [i, c] = el.dataset.plan.split(".").map(Number); S.planning[i][c] = el.value; sauverBientot();
+  } else if (el.dataset.pgr !== undefined) {
+    const j = J(auj()); j.pg.r[el.dataset.pgr] = el.value; j._t = Date.now(); sauverBientot();
+  } else if (el.dataset.pgh) {
+    const [ty, i, f] = el.dataset.pgh.split("."); S.prog[ty][+i][f] = el.value; sauverBientot();
+  } else if (el.dataset.pgsaison !== undefined) {
+    S.prog.saison = el.value; sauverBientot();
   } else if (el.dataset.reg) {
     S.reglages[el.dataset.reg] = el.type === "number" ? +el.value : el.value; sauverBientot();
     if (el.dataset.reg === "debut") va(PAGE);
@@ -821,6 +836,20 @@ document.addEventListener("click", async (e) => {
 });
 const val = (id) => ($("#" + id) || {}).value || "";
 const ACTIONS = {
+  "pg-bloc": (b) => { const j = J(auj()); j.pg.b[b.dataset.i] = j.pg.b[b.dataset.i] ? 0 : 1; j._t = Date.now(); sauverBientot(); rendre(); },
+  "pg-mis": (b) => { const j = J(auj()); const v = j.pg.m[b.dataset.i] ? 0 : 1; j.pg.m[b.dataset.i] = v; j._t = Date.now(); sauverBientot(); rendre(); if (v) toast("Mission faite 💪 Une de plus que la cigarette n'aura pas."); },
+  "pg-eng": (b) => { const j = J(auj()); j.pg.e[b.dataset.i] = j.pg.e[b.dataset.i] ? 0 : 1; j._t = Date.now(); sauverBientot(); rendre(); },
+  "pg-rep": (b) => { const j = J(auj()); if (j.pg.q[b.dataset.q] !== undefined) return; j.pg.q[b.dataset.q] = +b.dataset.c; j._t = Date.now(); sauverBientot(); rendre(); },
+  "pg-plus": () => { const j = J(auj()); j.pg.qoff = (j.pg.qoff || 0) + 5; sauverBientot(); rendre(); },
+  "pg-edit": () => { VUES.prog.edit = !VUES.prog.edit; rendre(); },
+  "pg-l+": (b) => { S.prog[b.dataset.t].push({h:"", t:""}); sauverBientot(); rendre(); },
+  "pg-l-": (b) => { S.prog[b.dataset.t].splice(+b.dataset.i, 1); sauverBientot(); rendre(); },
+  "pg-tri": () => { for (const k of ["semaine", "samedi", "dimanche"]) S.prog[k].sort((x, y) => (x.h || "").localeCompare(y.h || "")); VUES.prog.edit = false; sauverBientot(); rendre(); },
+  "pg-set": (b) => { S.prog.setup = S.prog.setup || {}; S.prog.setup[b.dataset.k] = S.prog.setup[b.dataset.k] ? 0 : 1; sauverBientot(); rendre(); },
+  "tabac-depart": () => { const demain = plus(auj(), 1);
+    if (!confirm("Nouveau départ : ta nouvelle date d'arrêt sera demain (" + longue(demain) + "). Ce soir : la dernière, puis tu jettes le paquet et le briquet. On y va ?")) return;
+    if (!S.tabac) S.tabac = TABAC_DEFAUT(); S.tabac.departs = (S.tabac.departs || []).concat({le:auj(), avant:S.reglages.arretCig});
+    S.reglages.arretCig = demain; sauverBientot(); rendre(); toast("Nouveau départ fixé à demain. Ce n'est pas un échec : c'est un apprentissage. 💪"); },
   "jour-": () => { JOUR = plus(JOUR, -1); rendre(); },
   "jour+": () => { JOUR = plus(JOUR, 1); rendre(); },
   "jour0": () => { JOUR = auj(); rendre(); },
@@ -1444,6 +1473,13 @@ VUES.tabac = () => {
       <li><b>Jette</b> le reste du paquet, le briquet et le cendrier. Rien « au cas où ».</li>
       <li>Prépare de l'<b>eau</b> et des <b>chewing-gums</b>. Si tu peux, demande demain à la pharmacie s'ils ont des <b>gommes ou pastilles à la nicotine</b>.</li>
       <li>Relis tes raisons, plus bas. Demain matin, tu ouvres cette page.</li></ol></div>` : ""}
+    ${!i.avant ? `<div class="carte" style="border-color:rgba(255,180,90,.5)"><h3>${ic("tabac")} Tu as refumé ? Nouveau départ</h3>
+      <p class="sub" style="margin:4px 0 8px">Une rechute n'efface pas ce que tu as appris. Ceux qui réussissent ont souvent essayé plusieurs fois.</p>
+      <ol style="margin:0 0 8px;padding-left:20px;line-height:1.55"><li>Note <b>ce qui a déclenché</b> (moment, lieu, personne, émotion) dans « Mes moments à risque », avec ta parade.</li>
+      <li>Choisis une <b>nouvelle date</b> : demain. Ce soir, la dernière ; tu jettes tout.</li>
+      <li>Remplis demain heure par heure : page <b>Ma journée pleine</b>.</li>
+      <li>Demande au <b>pharmacien</b> des gommes ou un patch à la nicotine : ça double tes chances.</li></ol>
+      <button class="btn pt" data-act="tabac-depart">Nouveau départ demain</button>${(S.tabac && S.tabac.departs || []).length ? `<span class="sub" style="margin-left:8px">${S.tabac.departs.length} départ(s) déjà pris : chacun t'a appris quelque chose.</span>` : ""}</div>` : ""}
     <div class="carte"><h3>${ic("trophee")} Mes raisons</h3>
       <div class="liste">${T.raisons.map((r, k) => `<div class="it"><span style="flex:1">${esc(r)}</span><button class="chip" data-act="tabac-raison-x" data-i="${k}">✕</button></div>`).join("") || '<div class="vide">Écris pourquoi tu arrêtes.</div>'}</div>
       <div class="ligne" style="margin-top:8px"><input class="t" id="tb-raison" placeholder="Une raison de plus…" style="flex:1"><button class="btn pt" data-act="tabac-raison">Ajouter</button></div></div>
@@ -1572,7 +1608,7 @@ function fusion(a, b){
     const m = new Map(); for (const it of [...(prendre(a, p) || []), ...(prendre(b, p) || [])]) m.set(JSON.stringify(it), it);
     poser(r, p, [...m.values()].map(copie));
   }
-  for (const k of ["reglages", "planning", "courses", "ennui", "maman", "verites", "semaines", "tabac"]) if (recent[k] !== undefined) r[k] = copie(recent[k]);
+  for (const k of ["reglages", "planning", "courses", "ennui", "maman", "verites", "semaines", "tabac", "prog"]) if (recent[k] !== undefined) r[k] = copie(recent[k]);
   if (recent.social) r.social.defis = copie(recent.social.defis);
   if (recent.focus) r.focus.parking = copie(recent.focus.parking);
   if (a.defi30 || b.defi30) { const vieux = recent === a ? b : a;
@@ -1696,6 +1732,11 @@ function resumeTexte(){
   for (const d of jours) { const j = peek(d); if (!j) continue;
     const champs = [["Question", j.rep], ["Ressenti", j.libre], ["Victoire", j.victoire], ["Je lâche", j.lache], ["Demain", j.demain], ["Taf/détente", j.taf && j.taf.t], ["Boutique", j.bout && j.bout.t], ["Maman", j.maman && j.maman.t], ["Mercis", (j.mercis || []).filter(Boolean).join(" ; ")], ["Vidé le soir", j.vidage]].filter(([, v]) => c(v));
     if (champs.length) L.push(`- **${d}** — ` + champs.map(([k, v]) => `${k} : ${c(v, 600)}`).join(" / ")); }
+  L.push("", "## Ma journée pleine (7 derniers jours)");
+  { const sa = saisonInfo(); if (sa) L.push(`- Saison « moi d'abord » : jour ${sa.n} / 90 (depuis le ${S.prog.saison})`); }
+  for (const d of jours.slice(0, 7)) { const j = peek(d); if (!j || !j.pg) continue; const g = j.pg, Q = quizDu(d, g.qoff || 0), rep = Object.keys(g.q || {});
+    const qs = questionsDu(d).map((q, k) => [q, g.r[k]]).filter(([, v]) => c(v));
+    L.push(`- **${d}** — journée ${Object.values(g.b).filter(Boolean).length}/${journeeDu(d).length} · missions ${Object.values(g.m).filter(Boolean).length}/6 · engagements ${Object.values(g.e).filter(Boolean).length}/5 · quiz ${rep.filter(k => QUIZ_NX[+k] && g.q[k] === QUIZ_NX[+k].b).length}/${rep.length}` + (qs.length ? " · " + qs.map(([q, v]) => `« ${c(q, 60)} » ${c(v, 300)}`).join(" / ") : "")); }
   L.push("", "## Journal (14 derniers jours)");
   for (const e of S.journal.filter(e => e.date >= jours[13]).sort((x, y) => x.date.localeCompare(y.date))) L.push(`### ${e.date} — ${e.titre || "sans titre"}`, c(e.texte, 1800), "");
   const t14 = Date.now() - 14 * 864e5;
@@ -1720,6 +1761,150 @@ async function ecrireResume(){
   if (!SERVEUR || !S) return;
   try { await fetch("/api/resume", {method:"PUT", headers:{"Content-Type":"text/markdown; charset=utf-8", "X-NX":"1"}, body:resumeTexte()}); } catch (e) {}
 }
+
+/* =================== Ma journée pleine (29/11/2026) =================== */
+// Une journée remplie, heure par heure, ne laisse pas de place à l'envie. Tout est modifiable dans la page.
+const hFR = (h) => String(h || "").replace(/^0/, "").replace(":", " h ").replace(/ h 00$/, " h");
+function PROG_DEFAUT(){
+  return {saison:"2026-11-30", setup:{},
+    semaine:[
+      {h:"05:30", t:"Fajr · 100 pompes · douche"},
+      {h:"06:45", t:"Petit-déjeuner complet + un grand verre d'eau (+ shaker quand il arrive)"},
+      {h:"07:30", t:"Travail : en arrivant, j'écris mon objectif n°1 du jour"},
+      {h:"10:00", t:"Collation + eau · pause = 5 minutes de marche, pas de cigarette"},
+      {h:"12:30", t:"Déjeuner, puis je me lève : eau, chewing-gum, 10 minutes de marche (moment à risque)"},
+      {h:"13:15", t:"Dhuhr · je reprends le travail"},
+      {h:"15:30", t:"Asr · collation + eau"},
+      {h:"17:00", t:"Fin du travail · trajet (chercher Maman si besoin), sans cigarette en route"},
+      {h:"18:00", t:"Salle (lun, mar, jeu, ven) · mercredi : 30 minutes de marche · Maghrib"},
+      {h:"19:30", t:"Isha · douche · dîner riche"},
+      {h:"20:00", t:"Boutique : 20 minutes de formation pour l'équipe, la caisse, puis la fermeture à 21 h 30"},
+      {h:"21:45", t:"Temps avec Maman, téléphone rangé · je prépare demain"},
+      {h:"22:15", t:"Bilan NX : 3 mercis, ma victoire, les 3 questions du soir · je vide ma tête"},
+      {h:"22:30", t:"Téléphone hors de la chambre · Coran ou lecture"},
+      {h:"22:45", t:"Coucher : 8 heures de sommeil"}],
+    samedi:[
+      {h:"06:00", t:"Fajr · 100 pompes · douche · petit-déjeuner complet"},
+      {h:"09:00", t:"Boutique : former l'équipe (une leçon du guide) et faire le point de la semaine"},
+      {h:"12:30", t:"Déjeuner, puis 10 minutes de marche"},
+      {h:"14:00", t:"Salle de rattrapage si une séance manque, sinon repos actif"},
+      {h:"16:00", t:"Projet : T-TÉLÉCOM Studio, formation (1 heure)"},
+      {h:"18:30", t:"Sortie avec les cousins ou des amis : pas seul, pas de temps mort"},
+      {h:"22:30", t:"Téléphone hors de la chambre · coucher"}],
+    dimanche:[
+      {h:"07:00", t:"Fajr · marche ou footing 30 minutes"},
+      {h:"10:00", t:"Projet ou formation (1 heure, sans téléphone)"},
+      {h:"13:00", t:"Repas en famille · temps avec Maman"},
+      {h:"16:00", t:"Sortie : voir du monde"},
+      {h:"20:00", t:"Je prépare ma semaine (page Ma semaine) et mes repas"},
+      {h:"22:30", t:"Téléphone hors de la chambre · coucher"}]};
+}
+const MISSIONS_NX = [
+  ["💪 Corps", ["20 pompes à chaque envie de fumer", "8 verres d'eau dans la journée", "10 minutes de marche après le déjeuner", "Gainage : 3 fois 40 secondes", "Les escaliers à pied toute la journée", "5 minutes d'étirements avant de dormir", "3 vrais repas et 1 collation"]],
+  ["🧠 Tête", ["5 minutes de respiration (page Ma tête)", "3 lignes dans mon journal", "10 pages d'un livre", "Une session Focus de 25 minutes sans téléphone", "Ranger une pensée qui tourne dans la boîte à soucis", "Noter une victoire, même petite"]],
+  ["🚀 Avenir", ["1 exercice de JavaScript", "20 minutes de cours de ma formation", "1 idée pour faire grandir la boutique, notée", "Contacter 1 entreprise ou 1 client", "Former l'équipe 20 minutes sur un sujet du guide", "Préparer 1 publication pour la page de l'entreprise", "Vérifier la caisse et les ventes du jour"]],
+  ["🤝 Les autres", ["Appeler un cousin ou un ami, juste pour prendre des nouvelles", "Dire bonjour en premier à 3 personnes", "Rendre un service sans rien attendre", "20 minutes de vrai temps avec Maman, téléphone rangé", "Remercier quelqu'un à voix haute"]],
+  ["🕌 Calme", ["Les 5 prières à l'heure", "Lire une page de Coran", "5 minutes de dhikr après une prière", "Faire des douas pour Maman et pour moi", "10 minutes dehors, sans téléphone"]],
+  ["🛡️ Maîtrise", ["Téléphone hors de la chambre ce soir", "Pas de réseaux sociaux après 22 h", "Aucune cigarette jusqu'à midi, puis on continue", "Une envie ? Le bouton « J'ai envie » avant toute chose", "Ranger ma chambre ou mon bureau 10 minutes", "Couché avant 23 h"]],
+];
+const ENGAGEMENTS = ["Zéro cigarette", "Esprit clair", "Mon énergie va à mes projets, pas à courir après quelqu'un", "Salle ou 30 minutes de marche", "Une chose pour mon avenir (formation, business)"];
+const SETUP_TEL = [
+  ["dns", "Filtre « famille » sur le téléphone : Paramètres → Connexions → Plus de paramètres → DNS privé → nom d'hôte : family.cloudflare-dns.com (bloque les contenus pour adultes)"],
+  ["dnspc", "Sur le PC : DNS 1.1.1.3 et 1.0.0.3 (même filtre famille)"],
+  ["temps", "Bien-être numérique : 30 minutes par jour maximum pour les réseaux qui me font perdre du temps"],
+  ["nuit", "Mode « Ne pas déranger » de 22 h 30 à 7 h"],
+  ["chargeur", "Le chargeur du téléphone dans le salon, pas dans la chambre"]];
+const QUIZ_NX = [
+  {q:"Combien de temps dure une envie de fumer, en général ?", c:["30 secondes", "3 à 5 minutes", "2 heures"], b:1, p:"Elle monte, atteint un pic, puis redescend en 3 à 5 minutes. Tu n'as pas à lui obéir."},
+  {q:"Le meilleur réflexe quand l'envie arrive ?", c:["Fumer « juste une »", "Bouger tout de suite (20 pompes, marcher) et boire de l'eau", "Attendre seul sans rien faire"], b:1, p:"Un effort court fait baisser l'envie tout de suite, et l'effet dure jusqu'à 30 à 50 minutes (plusieurs études)."},
+  {q:"Tu as fumé une cigarette. La meilleure réaction ?", c:["« C'est raté, j'arrête d'essayer »", "Noter le déclencheur et reprendre tout de suite", "Finir le paquet"], b:1, p:"Un faux pas n'est pas une rechute. Il devient une rechute quand on se dit « de toute façon c'est fichu »."},
+  {q:"Arrêter net à une date fixée, ou diminuer petit à petit ?", c:["Diminuer petit à petit marche mieux", "Arrêter net à une date marche mieux", "C'est pareil"], b:1, p:"Dans un grand essai (2016) : 22 % sans fumer 6 mois après en arrêtant net, contre 15,5 % en diminuant."},
+  {q:"Les gommes ou patchs à la nicotine…", c:["sont plus dangereux que la cigarette", "aident à arrêter : on en parle au pharmacien ou au médecin", "ne servent à rien"], b:1, p:"Ils donnent la nicotine sans la fumée et calment le manque. Les combiner (patch + gomme) aide encore plus."},
+  {q:"On craque surtout quand on a… (le piège HALT)", c:["Faim, colère, solitude ou fatigue", "Trop d'argent", "Froid aux pieds"], b:0, p:"HALT : Hungry, Angry, Lonely, Tired. Mange, calme-toi, appelle quelqu'un, dors : l'envie baisse."},
+  {q:"5 cigarettes par jour à 100 F, pendant un an, ça fait…", c:["18 250 F", "182 500 F", "1 825 000 F"], b:1, p:"5 × 100 × 365 = 182 500 F. Une belle somme pour la salle, la boutique ou Maman."},
+  {q:"3 jours (72 heures) sans fumer, qu'est-ce qui change ?", c:["Rien", "On respire plus facilement et on a plus d'énergie", "On grossit de 10 kilos"], b:1, p:"D'après le NHS : au bout de 72 heures, respirer devient plus facile. Le plus dur du manque, c'est les 3 premiers jours."},
+  {q:"Combien d'heures de sommeil pour bien récupérer de la salle ?", c:["5 heures", "Environ 8 heures", "12 heures"], b:1, p:"Un adulte a besoin de 7 à 9 heures. Le muscle se construit pendant le sommeil."},
+  {q:"Le téléphone au lit…", c:["aide à dormir", "retarde le sommeil et entretient les pensées", "n'a aucun effet"], b:1, p:"Téléphone hors de la chambre : tu t'endors plus vite et tu évites les tentations du soir."},
+  {q:"Pour prendre du muscle, combien de protéines par jour ?", c:["0,5 g par kilo de poids", "1,6 à 2 g par kilo de poids", "5 g par kilo"], b:1, p:"Environ 1,6 à 2 g par kilo, répartis sur la journée : œufs, viande, poisson, lait, arachide, haricots."},
+  {q:"La créatine, la dose habituelle, c'est…", c:["3 à 5 g par jour, avec beaucoup d'eau", "50 g par jour", "une fois par mois"], b:0, p:"3 à 5 g par jour suffisent. Si tu as un souci aux reins, parles-en d'abord au médecin."},
+  {q:"Le gainer (mass gainer), c'est…", c:["un médicament", "des calories en poudre : il complète les repas, il ne les remplace pas", "de la protéine pure"], b:1, p:"Le gainer aide à atteindre tes calories. Les vrais repas restent la base."},
+  {q:"Pour prendre du poids, l'essentiel est…", c:["manger plus de calories que tu n'en dépenses, tous les jours", "sauter le petit-déjeuner", "boire beaucoup de café"], b:0, p:"3 repas + collations + shaker, chaque jour. La régularité fait la différence."},
+  {q:"Un bon plan « si… alors… », c'est par exemple…", c:["« Je vais essayer d'arrêter »", "« Si je finis de manger, alors je me lève et je bois un verre d'eau »", "« On verra bien »"], b:1, p:"Les plans « si… alors… » aident vraiment à remplacer une habitude : on décide à l'avance quoi faire dans le moment piège."},
+  {q:"Une pensée tourne en boucle. Que faire ?", c:["La combattre de toutes mes forces", "La noter pour le rendez-vous des soucis et revenir à ce que je fais", "Fumer pour me calmer"], b:1, p:"Plus on chasse une pensée, plus elle revient. On la range, on la traite à l'heure prévue."},
+  {q:"La motivation…", c:["vient toujours avant l'action", "vient souvent APRÈS avoir commencé : je commence petit", "ne se travaille pas"], b:1, p:"Commence par 2 minutes. L'élan vient en faisant."},
+  {q:"L'envie monte le soir, seul avec le téléphone. Que faire ?", c:["Rester au lit avec le téléphone", "Me lever, changer de pièce, ablutions, 15 minutes d'activité (bouton « Envie forte »)", "« Juste regarder un peu »"], b:1, p:"On change de lieu et de corps : l'envie redescend. Le téléphone reste hors de la chambre."},
+  {q:"Ce qui aide le plus à tenir un cap ?", c:["Rester isolé", "Une routine fixe, des journées remplies et des gens sûrs autour", "La chance"], b:1, p:"Les temps morts et la solitude sont les moments où l'on craque. Remplis tes journées."},
+  {q:"Se comparer aux autres sur les réseaux…", c:["motive toujours", "montre la vitrine des autres, pas leur vie : je me compare à moi d'hier", "est obligatoire"], b:1, p:"Ton seul concurrent, c'est l'homme d'hier."},
+  {q:"Juste après une séance de salle, l'envie de fumer est…", c:["toujours plus forte", "souvent plus faible : c'est le moment d'enchaîner sans cigarette", "partie pour toujours"], b:1, p:"L'effort fait baisser l'envie pendant un moment. Profite de cet élan."},
+  {q:"Après le repas, pour ne pas fumer…", c:["Rester assis à table", "Me lever, brosser mes dents ou mâcher un chewing-gum, marcher 5 minutes", "Prendre un café et une cigarette"], b:1, p:"Le moment après le repas est un piège classique : change le geste tout de suite."},
+  {q:"Le thé et la cigarette…", c:["n'ont jamais de lien", "vont souvent ensemble : au début, je change de place ou d'habitude", "obligent à fumer"], b:1, p:"Les habitudes s'accrochent aux moments. Change le décor les premières semaines."},
+  {q:"Le meilleur moment pour préparer demain ?", c:["Le soir, 5 minutes : mon objectif n°1 et l'heure de la salle", "Jamais", "À 3 h du matin"], b:0, p:"Une journée préparée la veille laisse moins de place aux temps morts."},
+  {q:"Pour apprendre (formation, code), le plus efficace ?", c:["10 heures une fois par mois", "Un peu chaque jour (20 à 30 minutes) en pratiquant", "Regarder des vidéos sans pratiquer"], b:1, p:"La régularité bat l'intensité. Et on apprend en faisant."},
+  {q:"La règle des 2 minutes, c'est…", c:["si une tâche prend moins de 2 minutes, je la fais tout de suite", "2 minutes de pause toutes les heures", "réfléchir 2 minutes avant de répondre"], b:0, p:"Ça vide la tête et ça évite d'accumuler."},
+  {q:"Prendre soin de soi, c'est égoïste ?", c:["Oui", "Non : je donne mieux aux autres quand je vais bien moi-même", "Seulement le week-end"], b:1, p:"Penser à toi d'abord, c'est être solide pour Maman, ton travail et ton équipe."},
+  {q:"Boire de l'eau quand l'envie arrive…", c:["ne sert à rien", "occupe la bouche et les mains, et coupe le geste automatique", "fait grossir"], b:1, p:"Un grand verre d'eau, lentement : c'est une des 4 parades (retarder, respirer, boire, bouger)."},
+  {q:"Les 4 parades contre l'envie, c'est…", c:["Retarder, respirer, boire de l'eau, bouger", "Fumer, regretter, recommencer, abandonner", "Dormir, manger, crier, partir"], b:0, p:"Retarde de 5 minutes, respire lentement, bois de l'eau, bouge. L'envie passe."},
+  {q:"Tu veux devenir l'homme que tu veux être. Le plus important ?", c:["Une grande décision une fois", "De petites actions tenues chaque jour", "Attendre le bon moment"], b:1, p:"Chaque case cochée aujourd'hui est un vote pour l'homme que tu deviens."},
+];
+const QUESTIONS_SOIR = ["Quel a été ton meilleur moment aujourd'hui ?", "Quelle envie as-tu vaincue, et comment ?", "Qu'est-ce qui a déclenché ton envie la plus forte ?",
+  "Qu'as-tu fait pour ton avenir aujourd'hui ?", "À quoi as-tu dit non aujourd'hui ?", "Qu'est-ce qui t'a fait perdre du temps ?", "Qui as-tu aidé aujourd'hui ?",
+  "De quoi es-tu fier ce soir ?", "Que ferais-tu autrement demain ?", "Quel est ton objectif n°1 pour demain ?", "Qu'as-tu appris aujourd'hui ?",
+  "Comment s'est passée la salle (ou la marche) ?", "Comment était ton énergie, et pourquoi ?", "Qu'est-ce qui t'a stressé, et comment as-tu réagi ?",
+  "Quelle pensée est revenue le plus souvent ?", "Qu'as-tu fait pour Maman aujourd'hui ?", "Qu'as-tu appris à l'équipe aujourd'hui ?",
+  "Quel moment as-tu passé sans téléphone ?", "Qu'est-ce qui t'a rendu heureux, même un peu ?", "Quelle promesse tiens-tu demain ?",
+  "Si tu étais ton propre coach, que te dirais-tu ce soir ?"];
+function graine(s){ let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+function melange(l, s){ const r = graine(s), a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
+function missionsDu(d){ return MISSIONS_NX.map(([cat, l], i) => ({cat, t:melange(l, d + "m" + i)[0]})); }
+function quizDu(d, off){ const ordre = melange(QUIZ_NX.map((_, i) => i), "quiz" + lundi(d)); const debut = ((jsem(d) - 1) * 5 + (off || 0)) % ordre.length; return Array.from({length:5}, (_, k) => ordre[(debut + k) % ordre.length]); }
+function questionsDu(d){ return melange(QUESTIONS_SOIR, "soir" + d).slice(0, 3); }
+function journeeDu(d){ const w = jsem(d), P = S.prog || PROG_DEFAUT(); return (w === 7 ? P.dimanche : w === 6 ? P.samedi : P.semaine) || []; }
+function saisonInfo(){ const s = S.prog && S.prog.saison; if (!s) return null; const n = ecart(s, auj()) + 1; return n >= 1 ? {n:Math.min(n, 90), fini:n > 90} : {avant:true, dans:1 - n}; }
+function progBandeau(d){
+  if (d !== auj() || !S.prog) return "";
+  const j = peek(d) || {}, g = j.pg || {m:{}}, faites = Object.values(g.m || {}).filter(Boolean).length;
+  const l = journeeDu(d), mn = new Date().getHours() * 60 + new Date().getMinutes(), aMin = (h) => +String(h).slice(0, 2) * 60 + +String(h).slice(3, 5);
+  const suiv = l.find(x => x.h && aMin(x.h) > mn);
+  return `<div class="carte" style="border-color:rgba(120,200,255,.45);margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">🗓️ <div style="flex:1;min-width:220px"><b>Ma journée pleine</b> · missions ${faites}/6${suiv ? ` · prochain : <b>${hFR(suiv.h)}</b> ${esc(suiv.t)}` : ""}</div><button class="btn sec pt" data-nav="prog">Voir</button></div>`;
+}
+VUES.prog = () => {
+  const a = auj(), j = J(a), g = j.pg, w = jsem(a), l = journeeDu(a), M = missionsDu(a), Q = quizDu(a, g.qoff), QS = questionsDu(a), sa = saisonInfo();
+  const mn = new Date().getHours() * 60 + new Date().getMinutes(), aMin = (h) => +String(h).slice(0, 2) * 60 + +String(h).slice(3, 5);
+  const enCours = l.reduce((k, x, i) => x.h && aMin(x.h) <= mn ? i : k, -1);
+  const nbB = Object.values(g.b).filter(Boolean).length, nbM = Object.values(g.m).filter(Boolean).length, nbE = Object.values(g.e).filter(Boolean).length;
+  const rep = Object.keys(g.q).filter(k => Q.includes(+k)), bons = rep.filter(k => g.q[k] === QUIZ_NX[+k].b).length;
+  const type = w === 7 ? "dimanche" : w === 6 ? "samedi" : "semaine", ed = VUES.prog.edit;
+  return `<div class="entete"><div><div class="k" style="color:#7cc8ff">MA JOURNÉE PLEINE</div><h1>Une journée remplie <em>ne laisse pas de place</em> à l'envie</h1></div></div>
+  <div class="stats">
+    <div class="stat cy"><div class="v">${nbB}<small> / ${l.length}</small></div><div class="l">Moments de ma journée</div></div>
+    <div class="stat vt"><div class="v">${nbM}<small> / 6</small></div><div class="l">Missions du jour</div></div>
+    <div class="stat or"><div class="v">${nbE}<small> / 5</small></div><div class="l">Engagements tenus</div></div>
+    <div class="stat"><div class="v">${sa && !sa.avant ? sa.n : "–"}<small> / 90</small></div><div class="l">Saison « moi d'abord »</div></div>
+  </div>
+  <div class="carte" style="margin-bottom:14px"><div class="cit">« Quand l'envie arrive : je retarde de 5 minutes, je respire, je bois de l'eau, je bouge. Elle passe. »<b>Les 4 parades</b></div>
+    <div class="ligne" style="margin-top:8px"><button class="btn pt" data-act="sos-envie">J'ai envie de fumer</button><button class="btn sec pt" data-act="sos-forte">Envie forte (esprit)</button><span class="sub">2 minutes d'effort font baisser l'envie, et l'effet dure jusqu'à 30 à 50 minutes.</span></div></div>
+  <div class="grille">
+    <div class="carte large"><h3>${ic("prog")} Ma journée · ${["", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][w]} <small>coche au fur et à mesure</small>
+      <button class="btn sec pt" data-act="${ed ? "pg-tri" : "pg-edit"}" style="margin-left:auto">${ed ? "Terminé ✓" : "✏️ Modifier"}</button></h3>
+      ${ed ? `<div class="liste">${l.map((x, i) => `<div class="it"><input class="t" type="time" data-pgh="${type}.${i}.h" value="${esc(x.h)}" style="width:110px"><input class="t" data-pgh="${type}.${i}.t" value="${esc(x.t)}" style="flex:1"><button class="chip" data-act="pg-l-" data-t="${type}" data-i="${i}">✕</button></div>`).join("")}</div>
+        <div class="ligne"><button class="btn sec pt" data-act="pg-l+" data-t="${type}">+ Un moment</button><span class="sub">Tu modifies la journée « ${type} ». La semaine = du lundi au vendredi.</span></div>`
+      : `<div class="liste">${l.map((x, i) => `<div class="it" style="${i === enCours ? "border-color:#7cc8ff;background:rgba(120,200,255,.08)" : ""}"><button class="case ${g.b[i] ? "on" : ""}" data-act="pg-bloc" data-i="${i}"></button><b style="min-width:62px;color:${i === enCours ? "#7cc8ff" : "var(--mu)"}">${hFR(x.h)}</b><span style="flex:1;${g.b[i] ? "opacity:.55;text-decoration:line-through" : ""}">${esc(x.t)}</span>${i === enCours ? '<span class="chip on vt">maintenant</span>' : ""}</div>`).join("") || '<div class="vide">Aucun moment : clique « Modifier ».</div>'}</div>`}</div>
+    <div class="carte"><h3>${ic("trophee")} Mes 6 missions du jour <small>une par domaine, nouvelles chaque jour</small></h3>
+      <div class="liste">${M.map((x, i) => `<div class="it"><button class="case ${g.m[i] ? "on" : ""}" data-act="pg-mis" data-i="${i}"></button><div style="flex:1"><div class="sub">${x.cat}</div><span style="${g.m[i] ? "opacity:.55;text-decoration:line-through" : ""}">${esc(x.t)}</span></div></div>`).join("")}</div></div>
+    <div class="carte"><h3>${ic("foi")} Ma saison « moi d'abord » <small>${sa ? (sa.avant ? "commence dans " + sa.dans + " j" : sa.fini ? "90 jours tenus 🏆" : "jour " + sa.n + " / 90") : ""}</small></h3>
+      <p class="sub" style="margin:2px 0 8px">90 jours pour moi : ma santé, ma foi, mon travail, mes projets, Maman. Chaque soir, je coche ce que j'ai tenu.</p>
+      <div class="liste">${ENGAGEMENTS.map((x, i) => `<div class="it"><button class="case ${g.e[i] ? "on" : ""}" data-act="pg-eng" data-i="${i}"></button><span style="flex:1">${esc(x)}</span></div>`).join("")}</div>
+      <div class="ligne"><span class="lib">Début</span><input class="t" type="date" data-pgsaison value="${esc((S.prog || {}).saison || "")}" style="width:170px"></div></div>
+    <div class="carte large"><h3>${ic("mental")} Le quiz du jour <small>${rep.length ? bons + " / " + rep.length + " juste(s)" : "5 questions"}</small></h3>
+      ${Q.map(k => { const x = QUIZ_NX[k], r = g.q[k]; return `<div style="margin:10px 0"><b>${esc(x.q)}</b><div class="chips" style="margin-top:6px">${x.c.map((c, ci) => `<button class="chip ${r === undefined ? "" : ci === x.b ? "on vt" : ci === r ? "on" : ""}" data-act="pg-rep" data-q="${k}" data-c="${ci}" style="${r !== undefined && ci === r && ci !== x.b ? "border-color:var(--rg);color:var(--rg)" : ""}">${esc(c)}</button>`).join("")}</div>
+        ${r === undefined ? "" : `<div class="sub" style="margin-top:6px">${r === x.b ? "✅ Juste. " : "❌ Pas tout à fait. "}${esc(x.p)}</div>`}</div>`; }).join("")}
+      ${rep.length >= 5 ? '<div class="ligne"><button class="btn sec pt" data-act="pg-plus">Encore 5 questions</button></div>' : ""}</div>
+    <div class="carte"><h3>${ic("journal")} Les 3 questions du soir <small>réponds en quelques mots</small></h3>
+      ${QS.map((q, i) => `<div style="margin:8px 0"><b>${esc(q)}</b><textarea class="t" data-pgr="${i}" rows="2" style="width:100%;margin-top:4px" placeholder="Ta réponse…">${esc(g.r[i] || "")}</textarea></div>`).join("")}</div>
+    <div class="carte"><h3>${ic("tel")} Mon téléphone, mon allié <small>à régler une seule fois</small></h3>
+      <div class="liste">${SETUP_TEL.map(([k, x]) => `<div class="it" style="align-items:flex-start"><button class="case ${(S.prog.setup || {})[k] ? "on" : ""}" data-act="pg-set" data-k="${k}"></button><span style="flex:1">${esc(x)}</span></div>`).join("")}</div></div>
+  </div>`;
+};
 
 /* =================== Esprit clair + SOS envie forte =================== */
 function espritJours(){ return S.esprit && S.esprit.derniere ? Math.max(0, ecart(S.esprit.derniere, auj())) : 0; }
